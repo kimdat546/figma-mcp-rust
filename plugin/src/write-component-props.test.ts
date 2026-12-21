@@ -291,3 +291,26 @@ describe("review follow-ups", () => {
     expect(n.descriptionMarkdown).toBe("**m**");
   });
 });
+
+describe("review follow-ups", () => {
+  it("edit_component_property checks defaultValue against the property type", async () => {
+    mockNodes["1:1"] = {
+      id: "1:1", type: "COMPONENT",
+      componentPropertyDefinitions: { "Show#1:0": { type: "BOOLEAN" }, "T#2:0": { type: "TEXT" }, "Icon#3:0": { type: "INSTANCE_SWAP" } },
+      editComponentProperty: () => "x",
+    };
+    mockNodes["5:5"] = { id: "5:5", type: "FRAME" };
+    await expect(handle(req("edit_component_property", ["1:1"], { propertyName: "Show#1:0", defaultValue: "yes" }))).rejects.toThrow("must be a boolean");
+    await expect(handle(req("edit_component_property", ["1:1"], { propertyName: "T#2:0", defaultValue: true }))).rejects.toThrow("must be a string");
+    await expect(handle(req("edit_component_property", ["1:1"], { propertyName: "Icon#3:0", defaultValue: "5:5" }))).rejects.toThrow("is not a COMPONENT");
+    const res = await handle(req("edit_component_property", ["1:1"], { propertyName: "Show#1:0", defaultValue: false }));
+    expect(res?.data.propertyName).toBe("x");
+  });
+
+  it("set_instance_properties skips commitUndo when every node fails", async () => {
+    mockNodes["1:1"] = { id: "1:1", type: "FRAME" };
+    const res = await handle(req("set_instance_properties", ["1:1", "9:99"], { properties: { a: "x" } }));
+    expect(res?.data.results.every((r: any) => r.error)).toBe(true);
+    expect(commitUndoCalled).toBe(false);
+  });
+});

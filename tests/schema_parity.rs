@@ -432,6 +432,25 @@ fn component_library_tools_validate() {
         json!({ "componentId": "1:1", "variantProperties": { "Size": "L" } })
     )
     .is_none());
+    assert!(v(
+        "create_instance",
+        &[],
+        json!({ "componentId": "1:1", "variantProperties": { "Size": 1 } })
+    )
+    .is_some());
+    // edit_component_property: defaultValue must be a boolean or a string
+    assert!(v(
+        "edit_component_property",
+        &["1:1"],
+        json!({ "propertyName": "a#1:0", "defaultValue": 1 })
+    )
+    .is_some());
+    assert!(v(
+        "edit_component_property",
+        &["1:1"],
+        json!({ "propertyName": "a#1:0", "defaultValue": true })
+    )
+    .is_none());
     // set_instance_properties
     assert!(v(
         "set_instance_properties",

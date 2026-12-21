@@ -534,7 +534,7 @@ pub static TOOLS: &[ToolDef] = &[
     // ── Write — Component library ──────────────────────────────────────────
     ToolDef {
         name: "combine_as_variants",
-        description: "Combine two or more COMPONENT nodes into a COMPONENT_SET (variants). Name each component like 'Size=Large, State=Hover' first so Figma derives variant properties. parentId defaults to the parent of the first component. Optional name sets the component set's name. Returns the set id, name and variant ids.",
+        description: "Combine COMPONENT nodes into a COMPONENT_SET (variants). Name each component like 'Size=Large, State=Hover' first so Figma derives variant properties. parentId defaults to the parent of the first component. Optional name sets the component set's name. Returns the set id, name and variant ids.",
         input_schema: combine_as_variants_schema,
         node_ids: NodeIds::Multi,
         special: None,

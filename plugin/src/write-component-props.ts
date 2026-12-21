@@ -133,6 +133,18 @@ export const handleWriteComponentPropsRequest = async (request: any) => {
       if (p.preferredValues !== undefined && def.type !== "INSTANCE_SWAP") {
         throw new Error(`preferredValues only applies to INSTANCE_SWAP properties (got ${def.type})`);
       }
+      if (p.defaultValue !== undefined) {
+        if (def.type === "BOOLEAN" && typeof p.defaultValue !== "boolean") {
+          throw new Error("defaultValue must be a boolean for BOOLEAN");
+        }
+        if (def.type !== "BOOLEAN" && typeof p.defaultValue !== "string") {
+          throw new Error(`defaultValue must be a string for ${def.type}`);
+        }
+        if (def.type === "INSTANCE_SWAP") {
+          const target = await getNode(p.defaultValue);
+          if (target.type !== "COMPONENT") throw new Error(`INSTANCE_SWAP defaultValue ${p.defaultValue} is not a COMPONENT`);
+        }
+      }
       const newProps: any = {};
       if (p.name !== undefined) newProps.name = p.name;
       if (p.defaultValue !== undefined) newProps.defaultValue = p.defaultValue;
@@ -239,6 +251,7 @@ export const handleWriteComponentPropsRequest = async (request: any) => {
         throw new Error("properties must be a non-empty object");
       }
       const results: any[] = [];
+      let changed = 0;
       for (const id of ids) {
         const n = (await figma.getNodeByIdAsync(id)) as any;
         if (!n) { results.push({ nodeId: id, error: "Node not found" }); continue; }
@@ -253,12 +266,13 @@ export const handleWriteComponentPropsRequest = async (request: any) => {
             mapped[matches.length === 1 ? matches[0] : key] = props[key];
           }
           n.setProperties(mapped);
+          changed++;
           results.push({ nodeId: id, componentProperties: n.componentProperties });
         } catch (e) {
           results.push({ nodeId: id, error: e instanceof Error ? e.message : String(e) });
         }
       }
-      figma.commitUndo();
+      if (changed > 0) figma.commitUndo();
       return respond({ results });
     }
 

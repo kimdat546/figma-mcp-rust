@@ -685,6 +685,15 @@ pub fn validate_rpc(
             {
                 return Some("name must be a non-empty string".into());
             }
+            // The property type is only known in the plugin, so here we can
+            // only reject values that fit no type (BOOLEAN takes a boolean,
+            // the rest a string); the plugin checks the exact type.
+            if params
+                .get("defaultValue")
+                .is_some_and(|v| !v.is_boolean() && !v.is_string())
+            {
+                return Some("defaultValue must be a boolean (BOOLEAN) or a string".into());
+            }
             None
         }
 
@@ -736,8 +745,13 @@ pub fn validate_rpc(
                 ));
             }
             if let Some(v) = params.get("variantProperties") {
-                if !v.is_object() {
-                    return Some("variantProperties must be an object".into());
+                match v.as_object() {
+                    None => return Some("variantProperties must be an object".into()),
+                    Some(m) => {
+                        if let Some((k, _)) = m.iter().find(|(_, val)| !val.is_string()) {
+                            return Some(format!("variantProperties.{k} must be a string"));
+                        }
+                    }
                 }
             }
             ensure_optional_id(params, "parentId")
