@@ -325,3 +325,160 @@ fn set_image_fill_validation() {
     let bad = obj(json!({"imageData": "AAAA", "scaleMode": "STRETCH"}));
     assert!(validate_rpc("set_image_fill", &ids, &bad).is_some());
 }
+
+#[test]
+fn component_library_tools_validate() {
+    let v = |tool: &str, ids: &[&str], p: serde_json::Value| {
+        let ids: Vec<String> = ids.iter().map(|s| s.to_string()).collect();
+        validate_rpc(tool, &ids, &obj(p))
+    };
+    // combine_as_variants
+    assert!(v("combine_as_variants", &[], json!({})).is_some());
+    assert!(v(
+        "combine_as_variants",
+        &["1:1"],
+        json!({ "parentId": "bad" })
+    )
+    .is_some());
+    assert!(v(
+        "combine_as_variants",
+        &["1:1", "1:2"],
+        json!({ "name": "Btn" })
+    )
+    .is_none());
+    // add_component_property
+    assert!(v(
+        "add_component_property",
+        &["1:1"],
+        json!({ "name": "a", "type": "NOPE", "defaultValue": "x" })
+    )
+    .is_some());
+    assert!(v(
+        "add_component_property",
+        &["1:1"],
+        json!({ "name": "a", "type": "BOOLEAN", "defaultValue": "x" })
+    )
+    .is_some());
+    assert!(v(
+        "add_component_property",
+        &["1:1"],
+        json!({ "name": "a", "type": "TEXT" })
+    )
+    .is_some());
+    assert!(v(
+        "add_component_property",
+        &["1:1"],
+        json!({ "name": "a", "type": "INSTANCE_SWAP", "defaultValue": "bad" })
+    )
+    .is_some());
+    assert!(v(
+        "add_component_property",
+        &["1:1"],
+        json!({ "name": "a", "type": "BOOLEAN", "defaultValue": true })
+    )
+    .is_none());
+    assert!(v(
+        "add_component_property",
+        &["1:1"],
+        json!({ "name": "a", "type": "INSTANCE_SWAP", "defaultValue": "2:2" })
+    )
+    .is_none());
+    // edit / delete
+    assert!(v(
+        "edit_component_property",
+        &["1:1"],
+        json!({ "propertyName": "a#1:0" })
+    )
+    .is_some());
+    assert!(v(
+        "edit_component_property",
+        &["1:1"],
+        json!({ "propertyName": "a#1:0", "name": "b" })
+    )
+    .is_none());
+    assert!(v("delete_component_property", &["1:1"], json!({})).is_some());
+    assert!(v(
+        "delete_component_property",
+        &["1:1"],
+        json!({ "propertyName": "a#1:0" })
+    )
+    .is_none());
+    // references
+    assert!(v("set_component_property_references", &["1:1"], json!({})).is_some());
+    assert!(v(
+        "set_component_property_references",
+        &["1:1"],
+        json!({ "references": { "foo": "a" } })
+    )
+    .is_some());
+    assert!(v(
+        "set_component_property_references",
+        &["1:1"],
+        json!({ "references": { "visible": "a#1:0", "characters": null } })
+    )
+    .is_none());
+    // create_instance
+    assert!(v("create_instance", &[], json!({})).is_some());
+    assert!(v("create_instance", &[], json!({ "componentId": "bad" })).is_some());
+    assert!(v(
+        "create_instance",
+        &[],
+        json!({ "componentId": "1:1", "parentId": "bad" })
+    )
+    .is_some());
+    assert!(v(
+        "create_instance",
+        &[],
+        json!({ "componentId": "1:1", "variantProperties": { "Size": "L" } })
+    )
+    .is_none());
+    // set_instance_properties
+    assert!(v(
+        "set_instance_properties",
+        &["1:1"],
+        json!({ "properties": {} })
+    )
+    .is_some());
+    assert!(v(
+        "set_instance_properties",
+        &["1:1"],
+        json!({ "properties": { "a": true } })
+    )
+    .is_none());
+    // set_component_description
+    assert!(v("set_component_description", &["1:1"], json!({})).is_some());
+    assert!(v(
+        "set_component_description",
+        &["1:1"],
+        json!({ "descriptionMarkdown": "**x**" })
+    )
+    .is_none());
+    // get_component_properties
+    assert!(v("get_component_properties", &[], json!({})).is_some());
+    assert!(v("get_component_properties", &["1:1"], json!({})).is_none());
+}
+
+#[test]
+fn component_library_tools_reject_bad_values() {
+    let v = |tool: &str, p: serde_json::Value| validate_rpc(tool, &["1:1".to_string()], &obj(p));
+    assert!(v(
+        "add_component_property",
+        json!({ "name": "a", "type": "INSTANCE_SWAP", "defaultValue": "" })
+    )
+    .is_some());
+    assert!(v(
+        "edit_component_property",
+        json!({ "propertyName": "a#1:0", "name": "" })
+    )
+    .is_some());
+    assert!(v(
+        "set_instance_properties",
+        json!({ "properties": { "a": 1 } })
+    )
+    .is_some());
+    assert!(v(
+        "set_instance_properties",
+        json!({ "properties": { "a": "x", "b": false } })
+    )
+    .is_none());
+}

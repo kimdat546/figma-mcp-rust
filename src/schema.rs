@@ -621,6 +621,155 @@ pub fn validate_rpc(
             None
         }
 
+        // ─── Component library ────────────────────────────────────
+        "combine_as_variants" => {
+            if let Some(m) = require_node_ids(node_ids) {
+                return Some(m);
+            }
+            ensure_optional_id(params, "parentId")
+        }
+
+        "add_component_property" => {
+            if let Some(m) = require_single_node_id(node_ids) {
+                return Some(m);
+            }
+            if str_param(params, "name").unwrap_or("").is_empty() {
+                return Some("name is required".into());
+            }
+            let ty = str_param(params, "type").unwrap_or("");
+            if !matches!(ty, "BOOLEAN" | "TEXT" | "INSTANCE_SWAP" | "VARIANT") {
+                return Some(format!(
+                    "type must be BOOLEAN, TEXT, INSTANCE_SWAP, or VARIANT, got: {}",
+                    ty
+                ));
+            }
+            match params.get("defaultValue") {
+                None | Some(Value::Null) => return Some("defaultValue is required".into()),
+                Some(v) if ty == "BOOLEAN" && !v.is_boolean() => {
+                    return Some("defaultValue must be a boolean for BOOLEAN".into())
+                }
+                Some(v) if ty != "BOOLEAN" && !v.is_string() => {
+                    return Some(format!("defaultValue must be a string for {}", ty))
+                }
+                _ => {}
+            }
+            if ty == "INSTANCE_SWAP" {
+                if str_param(params, "defaultValue").unwrap_or("").is_empty() {
+                    return Some(
+                        "defaultValue (component node ID) is required for INSTANCE_SWAP".into(),
+                    );
+                }
+                if let Some(m) = ensure_optional_id(params, "defaultValue") {
+                    return Some(m);
+                }
+            }
+            None
+        }
+
+        "edit_component_property" => {
+            if let Some(m) = require_single_node_id(node_ids) {
+                return Some(m);
+            }
+            if str_param(params, "propertyName").unwrap_or("").is_empty() {
+                return Some("propertyName is required".into());
+            }
+            if !["name", "defaultValue", "preferredValues"]
+                .iter()
+                .any(|k| params.contains_key(*k))
+            {
+                return Some("provide at least one of name, defaultValue, preferredValues".into());
+            }
+            if params
+                .get("name")
+                .is_some_and(|v| v.as_str().is_none_or(str::is_empty))
+            {
+                return Some("name must be a non-empty string".into());
+            }
+            None
+        }
+
+        "delete_component_property" => {
+            if let Some(m) = require_single_node_id(node_ids) {
+                return Some(m);
+            }
+            if str_param(params, "propertyName").unwrap_or("").is_empty() {
+                return Some("propertyName is required".into());
+            }
+            None
+        }
+
+        "set_component_property_references" => {
+            if let Some(m) = require_single_node_id(node_ids) {
+                return Some(m);
+            }
+            match params.get("references").and_then(|v| v.as_object()) {
+                None => Some("references (object) is required".into()),
+                Some(refs) => {
+                    for (k, v) in refs {
+                        if !matches!(k.as_str(), "visible" | "characters" | "mainComponent") {
+                            return Some(format!(
+                                "unsupported references key: {} (use visible, characters, mainComponent)",
+                                k
+                            ));
+                        }
+                        if !(v.is_null() || v.as_str().is_some_and(|s| !s.is_empty())) {
+                            return Some(format!(
+                                "references.{} must be a property name string or null",
+                                k
+                            ));
+                        }
+                    }
+                    None
+                }
+            }
+        }
+
+        "create_instance" => {
+            let cid = str_param(params, "componentId").unwrap_or("");
+            if cid.is_empty() {
+                return Some("componentId is required".into());
+            }
+            if !valid_node_id(cid) {
+                return Some(format!(
+                    "componentId must use colon format e.g. 4029:12345, got: {}",
+                    cid
+                ));
+            }
+            if let Some(v) = params.get("variantProperties") {
+                if !v.is_object() {
+                    return Some("variantProperties must be an object".into());
+                }
+            }
+            ensure_optional_id(params, "parentId")
+        }
+
+        "set_instance_properties" => {
+            if let Some(m) = require_node_ids(node_ids) {
+                return Some(m);
+            }
+            match params.get("properties").and_then(|v| v.as_object()) {
+                Some(o) if !o.is_empty() => o
+                    .iter()
+                    .find(|(_, v)| !(v.is_string() || v.is_boolean()))
+                    .map(|(k, _)| format!("properties.{} must be a string or boolean", k)),
+                _ => Some("properties (non-empty object) is required".into()),
+            }
+        }
+
+        "set_component_description" => {
+            if let Some(m) = require_single_node_id(node_ids) {
+                return Some(m);
+            }
+            if str_param(params, "description").is_none()
+                && str_param(params, "descriptionMarkdown").is_none()
+            {
+                return Some("description or descriptionMarkdown is required".into());
+            }
+            None
+        }
+
+        "get_component_properties" => require_single_node_id(node_ids),
+
         // ─── Prototype ─────────────────────────────────────────────
         "set_reactions" => validate_set_reactions(node_ids, params),
 
@@ -856,6 +1005,16 @@ pub fn validate_rpc(
         }
 
         // Unknown tool — pass through (allows the plugin to error if not supported)
+        _ => None,
+    }
+}
+
+fn ensure_optional_id(params: &Map<String, Value>, key: &str) -> Option<String> {
+    match str_param(params, key) {
+        Some(v) if !v.is_empty() && !valid_node_id(v) => Some(format!(
+            "{} must use colon format e.g. 4029:12345, got: {}",
+            key, v
+        )),
         _ => None,
     }
 }

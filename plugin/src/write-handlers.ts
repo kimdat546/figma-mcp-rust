@@ -3,6 +3,7 @@ import { handleWriteModifyRequest } from "./write-modify";
 import { handleWriteStyleRequest } from "./write-styles";
 import { handleWriteVariableRequest } from "./write-variables";
 import { handleWriteComponentRequest } from "./write-components";
+import { handleWriteComponentPropsRequest } from "./write-component-props";
 import { handleWritePrototypeRequest } from "./write-prototype";
 import { handleWritePageRequest } from "./write-page";
 
@@ -12,5 +13,6 @@ export const handleWriteRequest = async (request: any) =>
   (await handleWriteStyleRequest(request)) ??
   (await handleWriteVariableRequest(request)) ??
   (await handleWriteComponentRequest(request)) ??
+  (await handleWriteComponentPropsRequest(request)) ??
   (await handleWritePrototypeRequest(request)) ??
   (await handleWritePageRequest(request));

@@ -1,4 +1,4 @@
-//! All 77 tool definitions in one declarative table.
+//! All 86 tool definitions in one declarative table.
 //!
 //! Each entry pairs an MCP tool description + JSON Schema with a `NodeIds`
 //! rule that determines how to split call args into `(nodeIDs, params)` before
@@ -528,6 +528,71 @@ pub static TOOLS: &[ToolDef] = &[
         description: "Detach one or more component instances, converting them to plain frames. The link to the main component is broken; all visual properties are preserved.",
         input_schema: node_ids_array_schema,
         node_ids: NodeIds::Multi,
+        special: None,
+    },
+
+    // ── Write — Component library ──────────────────────────────────────────
+    ToolDef {
+        name: "combine_as_variants",
+        description: "Combine two or more COMPONENT nodes into a COMPONENT_SET (variants). Name each component like 'Size=Large, State=Hover' first so Figma derives variant properties. parentId defaults to the parent of the first component. Optional name sets the component set's name. Returns the set id, name and variant ids.",
+        input_schema: combine_as_variants_schema,
+        node_ids: NodeIds::Multi,
+        special: None,
+    },
+    ToolDef {
+        name: "add_component_property",
+        description: "Add a component property to a COMPONENT or COMPONENT_SET. type is BOOLEAN, TEXT, INSTANCE_SWAP or VARIANT (VARIANT only on a COMPONENT_SET). defaultValue is a boolean for BOOLEAN, a string for TEXT/VARIANT, and a component node ID for INSTANCE_SWAP. preferredValues (INSTANCE_SWAP) accepts component keys or node IDs. Returns the full property name (e.g. 'Label#12:0') to use with set_component_property_references and set_instance_properties.",
+        input_schema: add_component_property_schema,
+        node_ids: NodeIds::SingleField,
+        special: None,
+    },
+    ToolDef {
+        name: "edit_component_property",
+        description: "Edit a component property on a COMPONENT or COMPONENT_SET: rename it, change its default value or its preferred values. propertyName must be the full name including any '#suffix'. Variant children must be edited on their parent COMPONENT_SET. Editing a VARIANT property's defaultValue is not supported; preferredValues only applies to INSTANCE_SWAP. Returns the new full property name.",
+        input_schema: edit_component_property_schema,
+        node_ids: NodeIds::SingleField,
+        special: None,
+    },
+    ToolDef {
+        name: "delete_component_property",
+        description: "Delete a component property from a COMPONENT or COMPONENT_SET. propertyName must be the full name including any '#suffix'. Variant children must be changed on their parent COMPONENT_SET.",
+        input_schema: delete_component_property_schema,
+        node_ids: NodeIds::SingleField,
+        special: None,
+    },
+    ToolDef {
+        name: "set_component_property_references",
+        description: "Bind a layer inside a component to component properties. references may contain visible (BOOLEAN property), characters (TEXT property, TEXT nodes only) and mainComponent (INSTANCE_SWAP property, INSTANCE nodes only), each set to a full property name. Merged into existing references; a null value removes that binding.",
+        input_schema: set_component_property_references_schema,
+        node_ids: NodeIds::SingleField,
+        special: None,
+    },
+    ToolDef {
+        name: "create_instance",
+        description: "Create an instance of a COMPONENT, or of a COMPONENT_SET (pick a variant with variantProperties like {\"Size\":\"Large\"}; omitted means the default variant). Optional parentId, x, y and name.",
+        input_schema: create_instance_schema,
+        node_ids: NodeIds::None,
+        special: None,
+    },
+    ToolDef {
+        name: "set_instance_properties",
+        description: "Set component properties on one or more INSTANCE nodes via instance.setProperties: variant, boolean, text and instance-swap values. Keys for non-variant properties are full names with '#suffix'; a bare name is mapped to the full name when unambiguous.",
+        input_schema: set_instance_properties_schema,
+        node_ids: NodeIds::Multi,
+        special: None,
+    },
+    ToolDef {
+        name: "set_component_description",
+        description: "Set the description of a COMPONENT or COMPONENT_SET. If descriptionMarkdown is given it takes precedence (it also sets the plain description) and description is ignored.",
+        input_schema: set_component_description_schema,
+        node_ids: NodeIds::SingleField,
+        special: None,
+    },
+    ToolDef {
+        name: "get_component_properties",
+        description: "Read component properties: componentPropertyDefinitions (and variants with their variantProperties) of a COMPONENT or COMPONENT_SET, or componentProperties of an INSTANCE.",
+        input_schema: get_component_properties_schema,
+        node_ids: NodeIds::SingleField,
         special: None,
     },
 
@@ -1267,6 +1332,159 @@ fn swap_component_schema() -> Value {
             "componentId": { "type": "string" }
         },
         "required": ["nodeId", "componentId"]
+    })
+}
+
+fn combine_as_variants_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "nodeIds": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "COMPONENT node IDs to combine, colon format"
+            },
+            "parentId": { "type": "string", "description": "Parent for the new set; defaults to the parent of the first component" },
+            "name": { "type": "string", "description": "Name for the resulting component set" }
+        },
+        "required": ["nodeIds"]
+    })
+}
+
+fn add_component_property_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "nodeId": node_id_string("Component or component set node ID in colon format e.g. '4029:12345'"),
+            "name": { "type": "string" },
+            "type": { "type": "string", "enum": ["BOOLEAN", "TEXT", "INSTANCE_SWAP", "VARIANT"] },
+            "defaultValue": { "description": "boolean for BOOLEAN; string for TEXT/VARIANT; component node ID for INSTANCE_SWAP" },
+            "preferredValues": {
+                "type": "array",
+                "description": "INSTANCE_SWAP preferred components",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "type": { "type": "string", "enum": ["COMPONENT", "COMPONENT_SET"] },
+                        "key": { "type": "string", "description": "Component key or node ID (resolved to its key)" }
+                    },
+                    "required": ["key"]
+                }
+            }
+        },
+        "required": ["nodeId", "name", "type", "defaultValue"]
+    })
+}
+
+fn edit_component_property_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "nodeId": node_id_string("Component or component set node ID in colon format e.g. '4029:12345'"),
+            "propertyName": { "type": "string", "description": "Full property name including '#suffix'" },
+            "name": { "type": "string", "description": "New property name" },
+            "defaultValue": { "description": "New default value (boolean or string)" },
+            "preferredValues": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "type": { "type": "string", "enum": ["COMPONENT", "COMPONENT_SET"] },
+                        "key": { "type": "string" }
+                    },
+                    "required": ["key"]
+                }
+            }
+        },
+        "required": ["nodeId", "propertyName"]
+    })
+}
+
+fn delete_component_property_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "nodeId": node_id_string("Component or component set node ID in colon format e.g. '4029:12345'"),
+            "propertyName": { "type": "string", "description": "Full property name including '#suffix'" }
+        },
+        "required": ["nodeId", "propertyName"]
+    })
+}
+
+fn set_component_property_references_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "nodeId": node_id_string("Layer node ID inside a component, colon format e.g. '4029:12345'"),
+            "references": {
+                "type": "object",
+                "description": "Map of visible / characters / mainComponent to a full property name; null removes the binding",
+                "properties": {
+                    "visible": { "type": ["string", "null"] },
+                    "characters": { "type": ["string", "null"] },
+                    "mainComponent": { "type": ["string", "null"] }
+                }
+            }
+        },
+        "required": ["nodeId", "references"]
+    })
+}
+
+fn create_instance_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "componentId": { "type": "string", "description": "COMPONENT or COMPONENT_SET node ID in colon format" },
+            "variantProperties": {
+                "type": "object",
+                "description": "For a COMPONENT_SET: variant selection e.g. {\"Size\":\"Large\"}",
+                "additionalProperties": { "type": "string" }
+            },
+            "parentId": { "type": "string" },
+            "x": { "type": "number" }, "y": { "type": "number" },
+            "name": { "type": "string" }
+        },
+        "required": ["componentId"]
+    })
+}
+
+fn set_instance_properties_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "nodeIds": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "INSTANCE node IDs in colon format"
+            },
+            "properties": {
+                "type": "object",
+                "description": "Property name to value (boolean, string, or component node ID for instance-swap)"
+            }
+        },
+        "required": ["nodeIds", "properties"]
+    })
+}
+
+fn set_component_description_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "nodeId": node_id_string("Component or component set node ID in colon format e.g. '4029:12345'"),
+            "description": { "type": "string" },
+            "descriptionMarkdown": { "type": "string" }
+        },
+        "required": ["nodeId"]
+    })
+}
+
+fn get_component_properties_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "nodeId": node_id_string("COMPONENT, COMPONENT_SET or INSTANCE node ID in colon format")
+        },
+        "required": ["nodeId"]
     })
 }
 

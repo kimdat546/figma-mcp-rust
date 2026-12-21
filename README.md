@@ -24,7 +24,7 @@ Open-source Figma MCP server with full read/write access via plugin. The plugin 
 **Highlights**
 - No Figma API token required for the plugin tools (only the 3 comment tools need one)
 - No rate limits on the plugin tools, free plan friendly
-- **Read and Write** live Figma data via plugin bridge, 77 tools in total
+- **Read and Write** live Figma data via plugin bridge, 86 tools in total
 - Full design automation: styles, variables, components, prototypes, and content
 - Design strategies built in as MCP prompts, plus matching Claude Code skills
 
@@ -219,6 +219,14 @@ Leave out the `type` field, because Antigravity rejects it. If the tools don't s
 | `ungroup_nodes` | Ungroup GROUP nodes, moving children to the parent |
 | `swap_component` | Swap the main component of an INSTANCE node |
 | `detach_instance` | Detach component instances, converting them to plain frames |
+| `combine_as_variants` | Combine COMPONENT nodes into a COMPONENT_SET (optional name and parent) |
+| `add_component_property` | Add a BOOLEAN/TEXT/INSTANCE_SWAP/VARIANT property to a component or set |
+| `edit_component_property` | Rename a component property or change its default/preferred values |
+| `delete_component_property` | Delete a component property |
+| `set_component_property_references` | Bind a layer's visible/characters/mainComponent to a component property |
+| `create_instance` | Create an instance of a component, or of a variant of a set by variant properties |
+| `set_instance_properties` | Set variant, boolean, text and instance-swap properties on instances |
+| `set_component_description` | Set description / descriptionMarkdown on a component or set |
 
 ### Read: Document & Selection
 
@@ -229,6 +237,7 @@ Leave out the `type` field, because Antigravity rejects it. If the tools don't s
 | `get_pages` | All pages (IDs + names), lightweight, no tree loading |
 | `get_selection` | Currently selected nodes |
 | `get_node` | Single node by ID |
+| `get_component_properties` | Property definitions and variants of a component/set, or properties of an instance |
 | `get_nodes_info` | Multiple nodes by ID |
 | `get_design_context` | Depth-limited tree with `detail` level (`minimal`/`compact`/`full`) |
 | `search_nodes` | Find nodes by name substring and/or type within a subtree |
