@@ -292,7 +292,7 @@ describe("review follow-ups", () => {
   });
 });
 
-describe("review follow-ups", () => {
+describe("edit defaultValue type checks and undo on failure", () => {
   it("edit_component_property checks defaultValue against the property type", async () => {
     mockNodes["1:1"] = {
       id: "1:1", type: "COMPONENT",
