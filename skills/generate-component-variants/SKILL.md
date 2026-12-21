@@ -75,6 +75,9 @@ create_frame(name="Variants/ComponentName", width=totalWidth, height=totalHeight
 ### 5. Summarize
 Report all created node IDs and names. Ask the user if they want further adjustments.
 
+### Component library (optional)
+When the variants should become a real component set: name each component "Prop=Value, Prop2=Value" (e.g. "Size=Large, State=Hover"), call combine_as_variants on them, then use add_component_property, set_component_property_references and set_component_description to add properties, bind layers and document the set.
+
 ## Rules
 - Always inspect the source node before cloning.
 - Never modify the original source node.
