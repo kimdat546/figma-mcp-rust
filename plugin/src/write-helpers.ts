@@ -88,7 +88,8 @@ export const assertSafeSvg = (input: unknown): string => {
   if (typeof input !== "string" || !input.trim()) throw new Error("svg is required");
   if (input.length > MAX_SVG_CHARS) throw new Error(`svg is too large (max ${MAX_SVG_CHARS} characters)`);
   const svg = input.trim();
-  if (!/^(?:<\?xml\s[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(svg) || !/<\/svg>$/i.test(svg)) {
+  // -{2} and not two literal dashes: Figma refuses to load plugin code that contains an HTML comment token.
+  if (!/^(?:<\?xml\s[^>]*\?>\s*)?(?:<!-{2}[\s\S]*?-{2}>\s*)*<svg[\s>]/i.test(svg) || !/<\/svg>$/i.test(svg)) {
     throw new Error("svg must be a single <svg>…</svg> document");
   }
   for (const [pattern, what] of FORBIDDEN_SVG) {
