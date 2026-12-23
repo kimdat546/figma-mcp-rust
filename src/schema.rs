@@ -10,6 +10,10 @@ use serde_json::{Map, Value};
 static NODE_ID_RE: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"^I?\d+:\d+(;\d+:\d+)*$").expect("hard-coded regex"));
 
+/// Upper bound for `import_svg` markup. The plugin applies the same limit in
+/// characters and also checks the content (no scripts, no outside references).
+pub const MAX_SVG_BYTES: usize = 200_000;
+
 /// Convert hyphen-format node IDs (e.g. "4029-12345") that LLMs sometimes emit
 /// into Figma's canonical colon format ("4029:12345"). No-op for anything else.
 pub fn normalize_node_id(s: &str) -> String {
@@ -369,6 +373,30 @@ pub fn validate_rpc(
         "clone_node" => {
             if let Some(m) = require_single_node_id(node_ids) {
                 return Some(m);
+            }
+            if let Some(pid) = str_param(params, "parentId") {
+                if !pid.is_empty() && !valid_node_id(pid) {
+                    return Some(format!(
+                        "parentId must use colon format e.g. 4029:12345, got: {}",
+                        pid
+                    ));
+                }
+            }
+            None
+        }
+
+        "import_svg" => {
+            let svg = str_param(params, "svg").unwrap_or("");
+            if svg.trim().is_empty() {
+                return Some("svg is required".into());
+            }
+            if svg.len() > MAX_SVG_BYTES {
+                return Some(format!("svg is too large (max {MAX_SVG_BYTES} bytes)"));
+            }
+            for key in ["width", "height"] {
+                if f64_param(params, key).is_some_and(|v| v <= 0.0) {
+                    return Some(format!("{key} must be positive"));
+                }
             }
             if let Some(pid) = str_param(params, "parentId") {
                 if !pid.is_empty() && !valid_node_id(pid) {

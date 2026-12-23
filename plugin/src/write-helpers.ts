@@ -69,3 +69,32 @@ export const base64ToBytes = (b64: string) => {
   }
   return bytes;
 };
+
+export const MAX_SVG_CHARS = 200_000;
+export const MAX_SVG_ELEMENTS = 2_000;
+
+// Markup that can run code, pull in outside content or expand entities. Figma's
+// parser ignores most of it, but an icon never needs it, so refuse it outright.
+const FORBIDDEN_SVG: [RegExp, string][] = [
+  [/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i, "a DOCTYPE, ENTITY or stylesheet declaration"],
+  [/<\s*(?:[\w-]+:)?(script|foreignObject|iframe|image|style)\b/i, "a script, foreignObject, iframe, image or style element"],
+  [/\son[a-z]+\s*=/i, "an event handler attribute"],
+  [/\b(?:href|src)\s*=\s*(["'])(?!\s*#)/i, "a reference outside the document"],
+  [/url\(\s*["']?(?!["']?\s*#)/i, "a url() outside the document"],
+];
+
+/** Returns the trimmed SVG, or throws when it is not a small, self-contained <svg>. */
+export const assertSafeSvg = (input: unknown): string => {
+  if (typeof input !== "string" || !input.trim()) throw new Error("svg is required");
+  if (input.length > MAX_SVG_CHARS) throw new Error(`svg is too large (max ${MAX_SVG_CHARS} characters)`);
+  const svg = input.trim();
+  if (!/^(?:<\?xml\s[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(svg) || !/<\/svg>$/i.test(svg)) {
+    throw new Error("svg must be a single <svg>…</svg> document");
+  }
+  for (const [pattern, what] of FORBIDDEN_SVG) {
+    if (pattern.test(svg)) throw new Error(`svg must not contain ${what}`);
+  }
+  const elements = (svg.match(/<[a-z]/gi) || []).length;
+  if (elements > MAX_SVG_ELEMENTS) throw new Error(`svg has too many elements (max ${MAX_SVG_ELEMENTS})`);
+  return svg;
+};

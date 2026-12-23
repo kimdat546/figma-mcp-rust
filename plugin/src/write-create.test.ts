@@ -198,3 +198,59 @@ describe("create_section", () => {
     expect(res?.data.id).toBe("section:new");
   });
 });
+
+// ── import_svg ────────────────────────────────────────────────────────────────
+
+describe("import_svg", () => {
+  const svg = '<svg viewBox="0 0 24 24"><path d="M3 3h18"/></svg>';
+  let created: any;
+  let appended: any[];
+
+  beforeEach(() => {
+    created = null;
+    appended = [];
+    (globalThis as any).figma.createNodeFromSvg = (markup: string) => {
+      created = {
+        id: "svg:new", name: "svg", type: "FRAME", markup, x: 0, y: 0, width: 24, height: 24, removed: false,
+        children: [{ id: "v:1", name: "Vector", type: "VECTOR" }],
+        rescale(s: number) { this.width *= s; this.height *= s; },
+        remove() { this.removed = true; },
+      };
+      return created;
+    };
+    mockNodes["1:1"] = { id: "1:1", appendChild: (n: any) => appended.push(n) };
+  });
+
+  it("creates vector layers inside the parent, scaled to fit", async () => {
+    const res = await handleWriteCreateRequest(
+      makeRequest("import_svg", [], { svg, parentId: "1:1", x: 4, y: 6, width: 48, height: 96, name: "Icon" }),
+    );
+    expect(created.markup).toBe(svg);
+    expect(appended).toEqual([created]);
+    expect([created.x, created.y, created.width, created.height]).toEqual([4, 6, 48, 48]);
+    expect(res?.data.name).toBe("Icon");
+    expect(res?.data.children).toEqual([{ id: "v:1", name: "Vector", type: "VECTOR" }]);
+    expect(commitUndoCalled).toBe(true);
+  });
+
+  it("creates nothing when the markup, size or parent is refused", async () => {
+    const bad: [any, string][] = [
+      [{ svg: "<svg><script/></svg>" }, "must not contain"],
+      [{ svg, width: 0 }, "width must be positive"],
+      [{ svg, parentId: "9:9" }, "Parent node not found"],
+    ];
+    for (const [params, message] of bad) {
+      await expect(handleWriteCreateRequest(makeRequest("import_svg", [], params))).rejects.toThrow(message);
+    }
+    expect(created).toBeNull();
+    expect(commitUndoCalled).toBe(false);
+  });
+
+  it("removes the new layers when they cannot be placed", async () => {
+    mockNodes["1:2"] = { id: "1:2", appendChild: () => { throw new Error("in an instance"); } };
+    await expect(
+      handleWriteCreateRequest(makeRequest("import_svg", [], { svg, parentId: "1:2" })),
+    ).rejects.toThrow("in an instance");
+    expect(created.removed).toBe(true);
+  });
+});

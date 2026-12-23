@@ -501,3 +501,14 @@ fn component_library_tools_reject_bad_values() {
     )
     .is_none());
 }
+
+#[test]
+fn import_svg_params() {
+    let check = |v: Value| validate_rpc("import_svg", &[], &obj(v));
+    assert!(check(json!({})).is_some());
+    assert!(check(json!({ "svg": "  " })).is_some());
+    assert!(check(json!({ "svg": "x".repeat(200_001) })).is_some());
+    assert!(check(json!({ "svg": "<svg></svg>", "width": 0 })).is_some());
+    assert!(check(json!({ "svg": "<svg></svg>", "parentId": "bad" })).is_some());
+    assert!(check(json!({ "svg": "<svg></svg>", "width": 24, "parentId": "1:2" })).is_none());
+}

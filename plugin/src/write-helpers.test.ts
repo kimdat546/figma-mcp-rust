@@ -5,6 +5,9 @@ import {
   applyAutoLayout,
   base64ToBytes,
   getParentNode,
+  assertSafeSvg,
+  MAX_SVG_CHARS,
+  MAX_SVG_ELEMENTS,
 } from "./write-helpers";
 
 // ── Figma global mock ─────────────────────────────────────────────────────────
@@ -243,5 +246,45 @@ describe("getParentNode", () => {
     mockGetNodeByIdAsync = async () => parentNode;
     const result = await getParentNode("1:3");
     expect(result).toBe(parentNode);
+  });
+});
+
+// ── assertSafeSvg ─────────────────────────────────────────────────────────────
+
+describe("assertSafeSvg", () => {
+  const icon = '<svg viewBox="0 0 24 24"><path d="M3 3h18" stroke="#000"/></svg>';
+
+  it("accepts plain, prefixed and internally referenced markup", () => {
+    expect(assertSafeSvg(`  ${icon}\n`)).toBe(icon);
+    expect(() => assertSafeSvg(`<?xml version="1.0"?><!-- icon -->${icon}`)).not.toThrow();
+    expect(() =>
+      assertSafeSvg('<svg><defs><path id="a"/></defs><use href="#a"/><g clip-path="url(#c)"/></svg>'),
+    ).not.toThrow();
+  });
+
+  it("rejects missing, oversized and non-svg input", () => {
+    for (const bad of [undefined, 5, "", "   "]) expect(() => assertSafeSvg(bad)).toThrow("svg is required");
+    expect(() => assertSafeSvg("<svg>" + " ".repeat(MAX_SVG_CHARS) + "</svg>")).toThrow("too large");
+    for (const bad of ["<div></div>", "<svg>", "text <svg></svg>", "<svgx></svgx>"]) {
+      expect(() => assertSafeSvg(bad)).toThrow("single <svg>");
+    }
+    expect(() => assertSafeSvg(`<svg>${"<g/>".repeat(MAX_SVG_ELEMENTS)}</svg>`)).toThrow("too many elements");
+  });
+
+  it("rejects active content and outside references", () => {
+    for (const inner of [
+      "<script>1</script>",
+      "<foreignObject/>",
+      "<image href='#a'/>",
+      "<style>a{}</style>",
+      "<path onload='x()'/>",
+      '<use href="https://example.com/a.svg#b"/>',
+      '<use xlink:href="data:image/svg+xml,x"/>',
+      "<path fill='url(https://example.com/a)'/>",
+      `<path fill="url('https://example.com/a')"/>`,
+    ]) {
+      expect(() => assertSafeSvg(`<svg>${inner}</svg>`)).toThrow("must not contain");
+    }
+    expect(() => assertSafeSvg('<!DOCTYPE svg [<!ENTITY a "b">]><svg></svg>')).toThrow();
   });
 });

@@ -2,7 +2,7 @@
   "$schema": "https://glama.ai/mcp/schemas/server.json",
   "maintainers": ["alvinindra"],
   "name": "figma-mcp-rust",
-  "description": "Figma MCP server with full read/write access via plugin bridge. No API token and no rate limits for the plugin tools; 3 comment tools use the Figma REST API with a token. 86 tools for design automation written in Rust. Port of vkhanhqui/figma-mcp-go.",
+  "description": "Figma MCP server with full read/write access via plugin bridge. No API token and no rate limits for the plugin tools; 3 comment tools use the Figma REST API with a token. 87 tools for design automation written in Rust. Port of vkhanhqui/figma-mcp-go.",
   "license": "MIT",
   "tools": [
     { "name": "get_document", "description": "Full current page tree" },
@@ -30,6 +30,7 @@
     { "name": "create_ellipse", "description": "Create an ellipse or circle" },
     { "name": "create_text", "description": "Create a text node" },
     { "name": "import_image", "description": "Import a base64 image into Figma" },
+    { "name": "import_svg", "description": "Import SVG markup as editable vector layers" },
     { "name": "set_text", "description": "Update text content of an existing text node" },
     { "name": "set_fills", "description": "Set solid fill color on a node" },
     { "name": "set_image_fill", "description": "Replace the image of existing nodes in place, keeping ids, names and layout" },
