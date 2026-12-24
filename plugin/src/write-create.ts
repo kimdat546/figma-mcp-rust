@@ -1,5 +1,5 @@
 import { getBounds } from "./serializers";
-import { makeSolidPaint, getParentNode, base64ToBytes, applyAutoLayout } from "./write-helpers";
+import { makeSolidPaint, getParentNode, base64ToBytes, applyAutoLayout, assertSafeSvg } from "./write-helpers";
 
 export const handleWriteCreateRequest = async (request: any) => {
   switch (request.type) {
@@ -100,6 +100,45 @@ export const handleWriteCreateRequest = async (request: any) => {
         type: request.type,
         requestId: request.requestId,
         data: { id: rect.id, name: rect.name, type: rect.type, bounds: getBounds(rect) },
+      };
+    }
+
+    case "import_svg": {
+      const p = request.params || {};
+      const svg = assertSafeSvg(p.svg);
+      for (const key of ["width", "height"]) {
+        if (p[key] != null && !(Number(p[key]) > 0)) throw new Error(`${key} must be positive`);
+      }
+      const parent = await getParentNode(p.parentId);
+      const frame = figma.createNodeFromSvg(svg);
+      try {
+        if (p.width != null || p.height != null) {
+          // rescale keeps stroke weights in proportion; resize would not.
+          const scale = Math.min(
+            p.width != null ? Number(p.width) / frame.width : Infinity,
+            p.height != null ? Number(p.height) / frame.height : Infinity,
+          );
+          frame.rescale(scale);
+        }
+        frame.x = p.x != null ? p.x : 0;
+        frame.y = p.y != null ? p.y : 0;
+        if (p.name) frame.name = p.name;
+        (parent as any).appendChild(frame);
+      } catch (error) {
+        frame.remove();
+        throw error;
+      }
+      figma.commitUndo();
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: {
+          id: frame.id,
+          name: frame.name,
+          type: frame.type,
+          bounds: getBounds(frame),
+          children: frame.children.map((c) => ({ id: c.id, name: c.name, type: c.type })),
+        },
       };
     }
 

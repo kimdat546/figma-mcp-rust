@@ -4,9 +4,9 @@ use figma_mcp_rust::tools;
 use std::collections::{BTreeSet, HashSet};
 
 #[test]
-fn registers_at_least_86_tools() {
+fn registers_at_least_87_tools() {
     let count = tools::all().len();
-    assert!(count >= 86, "expected at least 86 tools, got {count}");
+    assert!(count >= 87, "expected at least 87 tools, got {count}");
 }
 
 #[test]

@@ -24,7 +24,7 @@ Open-source Figma MCP server with full read/write access via plugin. The plugin 
 **Highlights**
 - No Figma API token required for the plugin tools (only the 3 comment tools need one)
 - No rate limits on the plugin tools, free plan friendly
-- **Read and Write** live Figma data via plugin bridge, 86 tools in total
+- **Read and Write** live Figma data via plugin bridge, 87 tools in total
 - Full design automation: styles, variables, components, prototypes, and content
 - Design strategies built in as MCP prompts, plus matching Claude Code skills
 
@@ -136,6 +136,7 @@ Leave out the `type` field, because Antigravity rejects it. If the tools don't s
 | `create_ellipse` | Create an ellipse or circle |
 | `create_text` | Create a text node (font loaded automatically) |
 | `import_image` | Place an image (local `imagePath` or base64 `imageData`) as a rectangle fill |
+| `import_svg` | Place SVG markup as editable vector layers (scripts and outside references are refused) |
 | `create_component` | Convert an existing FRAME node into a reusable component |
 | `create_section` | Create a Figma Section node to organise frames on a page |
 

@@ -1,4 +1,4 @@
-//! All 86 tool definitions in one declarative table.
+//! All 87 tool definitions in one declarative table.
 //!
 //! Each entry pairs an MCP tool description + JSON Schema with a `NodeIds`
 //! rule that determines how to split call args into `(nodeIDs, params)` before
@@ -195,6 +195,13 @@ pub static TOOLS: &[ToolDef] = &[
         name: "import_image",
         description: "Import an image into Figma as a rectangle with an image fill. Prefer imagePath (absolute path to a local PNG/JPEG file, up to 10 MiB; the server reads and encodes it) over imageData (base64 PNG/JPG), because copying long base64 strings is error-prone. Pass exactly one of them.",
         input_schema: import_image_schema,
+        node_ids: NodeIds::None,
+        special: None,
+    },
+    ToolDef {
+        name: "import_svg",
+        description: "Import SVG markup into Figma as a frame of editable vector layers. Pass width and/or height to scale the artwork, stroke weights included, to fit. The markup must be one self-contained <svg> of at most 200,000 characters: scripts, styles, images, event handlers and references outside the document are refused. Returns the frame ID, bounds and child layers.",
+        input_schema: import_svg_schema,
         node_ids: NodeIds::None,
         special: None,
     },
@@ -865,6 +872,20 @@ fn import_image_schema() -> Value {
             "scaleMode": { "type": "string" },
             "parentId": { "type": "string" }
         }
+    })
+}
+
+fn import_svg_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "svg": { "type": "string", "description": "SVG markup, one <svg>…</svg> document" },
+            "x": { "type": "number" }, "y": { "type": "number" },
+            "width": { "type": "number" }, "height": { "type": "number" },
+            "name": { "type": "string" },
+            "parentId": { "type": "string" }
+        },
+        "required": ["svg"]
     })
 }
 
